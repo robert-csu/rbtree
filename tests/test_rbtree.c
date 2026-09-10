@@ -1,0 +1,32 @@
+#include <rbtree.h>
+#include <stdio.h>
+
+static int g_tests_run = 0;
+static int g_tests_passed = 0;
+static int g_current_test_ok = 1;
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("    FAIL: %s (%s:%d)\n", #cond, __FILE__, __LINE__); \
+        g_current_test_ok = 0; \
+    } \
+} while (0)
+
+#define RUN_TEST(fn) do { \
+    g_current_test_ok = 1; \
+    g_tests_run++; \
+    fn(); \
+    printf("[test_rbtree] [%s] %s\n", g_current_test_ok ? "PASS" : "FAIL", #fn); \
+    if (g_current_test_ok) g_tests_passed++; \
+} while (0)
+
+#include "insert_tests.h"
+#include "delete_tests.h"
+
+int main(void){
+    run_shared_test_suite();
+    run_shared_delete_suite();
+
+    printf("\n[test_rbtree] %d/%d tests passed\n", g_tests_passed, g_tests_run);
+    return (g_tests_passed == g_tests_run) ? 0 : 1;
+}
