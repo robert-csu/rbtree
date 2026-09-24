@@ -20,12 +20,15 @@ memcheck: all
 		--error-exitcode=1 ./$(BIN)
 	valgrind --leak-check=full --show-leak-kinds=all \
 		--error-exitcode=1 ./$(FUZZBIN) 20000
-DISTNAME := Robert_ONeil_rbtree
-DISTFILES := Makefile NOTES.md CLAUDE.md src include tests $(wildcard *.jsonl)
+DISTNAME := rbtree-lab
+DISTFILES := Makefile CLAUDE.md REFLECTION.md PROMPTLOG.md src include tests .git $(wildcard *.jsonl)
 zip: $(DISTNAME).zip
 $(DISTNAME).zip: $(DISTFILES)
-	rm -f $@
-	zip -r $@ $(DISTFILES)
+	rm -rf $(DISTNAME) $@
+	mkdir $(DISTNAME)
+	cp -r $(DISTFILES) $(DISTNAME)/
+	zip -r $@ $(DISTNAME)
+	rm -rf $(DISTNAME)
 clean:
 	rm -rf build $(DISTNAME).zip
 .PHONY: all test asan memcheck clean zip
