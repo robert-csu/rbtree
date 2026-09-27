@@ -1,14 +1,14 @@
 CC := gcc-14
-CFLAGS := -std=c23 -Wall -Wextra -Werror -g -O1 -Iinclude
-SRC := src/rbtree.c
+CFLAGS := -std=c23 -Wall -Wextra -Werror -g -O1 -Iinclude -Itests
+SRC := src/rbtree.c tests/fault_alloc.c
 TSRC := tests/test_rbtree.c
 BIN := build/test_rbtree
 FUZZBIN := build/fuzz
 all: $(BIN) $(FUZZBIN)
-$(BIN): $(SRC) $(TSRC) tests/insert_tests.h tests/delete_tests.h include/rbtree.h
+$(BIN): $(SRC) $(TSRC) tests/insert_tests.h tests/delete_tests.h tests/fault_tests.h tests/fault_alloc.h include/rbtree.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(SRC) $(TSRC) -o $@ -Wl,--wrap=malloc
-$(FUZZBIN): $(SRC) tests/fuzz.c tests/insert_tests.h tests/delete_tests.h include/rbtree.h
+$(FUZZBIN): $(SRC) tests/fuzz.c tests/insert_tests.h tests/delete_tests.h tests/fault_tests.h tests/fault_alloc.h include/rbtree.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(SRC) tests/fuzz.c -o $@ -Wl,--wrap=malloc
 test: $(BIN) $(FUZZBIN)

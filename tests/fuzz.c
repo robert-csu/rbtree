@@ -34,6 +34,7 @@ static void test_create_destroy(){
 
 #include "insert_tests.h"
 #include "delete_tests.h"
+#include "fault_tests.h"
 
 int main(int argc, char *argv[]) {
     long iterations = (argc > 1) ? strtol(argv[1], NULL, 10) : 1000;
@@ -49,6 +50,7 @@ int main(int argc, char *argv[]) {
      * internally seeded/randomized rather than depending on outer repeats. */
     run_shared_test_suite();
     run_shared_delete_suite();
+    run_shared_fault_suite();
 
     printf("\n[fuzz] %d/%d tests passed\n", g_tests_passed, g_tests_run);
     return (g_tests_passed == g_tests_run) ? 0 : 1;
