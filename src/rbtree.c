@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fault_alloc.h>
 
 
 enum rb_color {RED, BLACK}; // 2 bits - {0,1}
@@ -23,7 +24,7 @@ struct rbtree{ // 40 Bytes
 /*  Create a new red-black tree
     Makes *nil node first then initializes the tree */
 rbtree_t *rb_create(rb_value_free_fn value_free){
-    struct node *nil = malloc(sizeof *nil); // 48 Bytes
+    struct node *nil = rb_malloc(sizeof *nil); // 48 Bytes
     if (!nil) return NULL;
 
     nil->key = NULL;
@@ -31,9 +32,9 @@ rbtree_t *rb_create(rb_value_free_fn value_free){
     nil->color = BLACK;
     nil->left = nil->right = nil->parent = nil;
 
-    rbtree_t *tree = malloc(sizeof *tree);
+    rbtree_t *tree = rb_malloc(sizeof *tree);
     if (!tree) {
-        free(nil);
+        rb_free(nil);
         return NULL;
     }
 
@@ -51,8 +52,8 @@ static void destroy_node(rbtree_t *t, struct node *n){
     destroy_node(t, n->left);
     destroy_node(t, n->right);
     if (t->value_free) t->value_free(n->value);
-    free(n->key);
-    free(n);
+    rb_free(n->key);
+    rb_free(n);
 }
 
 /*  Destroy a red-black tree
@@ -60,8 +61,8 @@ static void destroy_node(rbtree_t *t, struct node *n){
 void rb_destroy(rbtree_t *t){
     if (!t) return;
     destroy_node(t, t->root);
-    free(t->nil);
-    free(t);
+    rb_free(t->nil);
+    rb_free(t);
 }
 
 /*  CLRS left-rotation (LL): pivots x down-left, y (x->right) up into its place.
@@ -155,12 +156,12 @@ int rb_insert(rbtree_t *t, const char *key, void *value){
     }
 
     size_t keylen = strlen(key) + 1; // +1 because of null terminator ('\0')
-    char *keycopy = malloc(keylen);
+    char *keycopy = rb_malloc(keylen);
     if (!keycopy) return -1;
 
-    struct node *z = malloc(sizeof *z); // 48 Bytes
+    struct node *z = rb_malloc(sizeof *z); // 48 Bytes
     if (!z) {
-        free(keycopy);
+        rb_free(keycopy);
         return -1;
     }
     memcpy(keycopy, key, keylen);
@@ -305,11 +306,11 @@ int rb_delete(rbtree_t *t, const char *key){
         y->color = z->color;
     }
 
-    free(z->key);
+    rb_free(z->key);
     if(t->value_free != NULL && z->value != NULL) {
         t->value_free(z->value);
     }
-    free(z);
+    rb_free(z);
     t->size--;
 
     if(y_original_color == BLACK) {
