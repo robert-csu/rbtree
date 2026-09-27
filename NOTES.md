@@ -95,3 +95,28 @@ Deletion:
 
 
 
+
+
+
+Mutation 1: Fault Allocation:
+All allocations int rb_tree.c but go through rb_free wrappers.
+All necessary implementations in fault_alloc.h
+- The hardness of the program must run a fault sweep where some Nth allocation fails
+- Failure can exist in middle states where some resources are available but others are not, thus failing allocation
+- Either ownship eventually transfers into the tree or you must give it back
+- Must test "Everything as it was":
+    The tree still contains the same keys, values, size, and red-black relationships
+    Nothing that belongs to the caller before the failed operations has quietly become the tree's problem, and nothing already owned by the tree has been lost
+    Follows this pattern:
+        find the key -> rb_malloc node -> rb_malloc key copy -> link in, recolor, rotate -> return 0
+                            |                     |
+                            v                     v
+                        nothing aquired yet     rb_free the node
+                            return -1              return -1
+    Before the "link in, recolor, rotate" section is preparation, everything after is commiting the the tree so it has to garuntee that it is complete
+There are some consequences of this type of allocation policy, 3 specifically:
+1) Overwriting a node should not require an allocation, it should just free the existing value and replace it with the new value for the same key
+2) No allocation during rb_delete because temporary allocations cannot be tested due to only returning 0 or -1 for absent
+3) Partial success is not full success, in this case node allocation completes but key copying fails, this should fail the whole thing because if one thing fails it all falls apart.
+
+
