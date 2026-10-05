@@ -23,11 +23,13 @@ static int g_current_test_ok = 1;
 #include "insert_tests.h"
 #include "delete_tests.h"
 #include "fault_tests.h"
+#include "pool_tests.h"
 
 int main(void){
     run_shared_test_suite();
     run_shared_delete_suite();
     run_shared_fault_suite();
+    run_pool_suite();
 
     printf("\n[test_rbtree] %d/%d tests passed\n", g_tests_passed, g_tests_run);
     return (g_tests_passed == g_tests_run) ? 0 : 1;

@@ -21,7 +21,7 @@
  * "everything as it was". Keys are copied, not pointed at, so a key the
  * tree wrongly freed can't make the comparison pass by accident. */
 
-enum { SNAP_MAX = 64, SNAP_KEYLEN = 32 };
+enum { SNAP_MAX = 128, SNAP_KEYLEN = 32 };
 
 struct tree_snapshot {
     char keys[SNAP_MAX][SNAP_KEYLEN];
