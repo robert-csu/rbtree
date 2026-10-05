@@ -21,7 +21,7 @@
 /*  EMPTY / ABSENT-KEY TESTS */
 
 static void test_delete_from_empty_tree_returns_error(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -33,7 +33,7 @@ static void test_delete_from_empty_tree_returns_error(void){
 }
 
 static void test_delete_absent_key_leaves_tree_unchanged(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -54,7 +54,7 @@ static void test_delete_absent_key_leaves_tree_unchanged(void){
 }
 
 static void test_delete_absent_key_does_not_call_value_free(void){
-    rbtree_t *tree = rb_create(counting_free);
+    rbtree_t *tree = g_create(counting_free);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -74,7 +74,7 @@ static void test_delete_absent_key_does_not_call_value_free(void){
 /*  STRUCTURAL SHAPE TESTS */
 
 static void test_delete_only_node_empties_tree(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -93,7 +93,7 @@ static void test_delete_only_node_empties_tree(void){
 }
 
 static void test_delete_leaf_node(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -121,7 +121,7 @@ static void test_delete_leaf_node(void){
 }
 
 static void test_delete_node_with_one_child(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (tree) {
         /* b,a: root b(black) with a single red left child a.
@@ -138,7 +138,7 @@ static void test_delete_node_with_one_child(void){
         rb_destroy(tree);
     }
 
-    tree = rb_create(NULL);
+    tree = g_create(NULL);
     CHECK(tree != NULL);
     if (tree) {
         /* a,b: root a(black) with a single red right child b.
@@ -161,7 +161,7 @@ static void test_delete_node_with_one_child(void){
  * subtree is f(black)[e(red)/g(red)], so the in-order successor of d is
  * e, two levels down inside that subtree, not f itself. */
 static void test_delete_node_with_two_children_uses_inorder_successor(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -188,7 +188,7 @@ static void test_delete_node_with_two_children_uses_inorder_successor(void){
 /*  OWNERSHIP TESTS */
 
 static void test_delete_frees_value_via_value_free(void){
-    rbtree_t *tree = rb_create(counting_free);
+    rbtree_t *tree = g_create(counting_free);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -216,7 +216,7 @@ static void test_delete_frees_value_via_value_free(void){
 /* b,a,c: root b(black) with two red leaf children. Deleting "a" removes a
  * red node directly -- RB-DELETE-FIXUP never runs at all. */
 static void test_delete_case0_red_node_no_fixup_needed(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -238,7 +238,7 @@ static void test_delete_case0_red_node_no_fixup_needed(void){
  * RED -- Case 1 (red sibling): rotate/recolor to convert to a black-sibling
  * case before continuing. */
 static void test_delete_case1_red_sibling(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -263,7 +263,7 @@ static void test_delete_case1_red_sibling(void){
  * Case 2: recolor the sibling red and push the double-black up to the
  * (root) parent, which absorbs it. */
 static void test_delete_case2_black_sibling_black_children(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -291,7 +291,7 @@ static void test_delete_case2_black_sibling_black_children(void){
  * black -- Case 3 (recolor+rotate the sibling) falling straight through
  * into Case 4 to finish. */
 static void test_delete_case3_then_case4_near_red_far_black(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -315,7 +315,7 @@ static void test_delete_case3_then_case4_near_red_far_black(void){
  * (e, opposite side from the double-black) is red -- Case 4 fires
  * directly: recolor and a single rotation resolves the double-black. */
 static void test_delete_case4_far_red(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -337,7 +337,7 @@ static void test_delete_case4_far_red(void){
 /*  BULK / SEQUENCE TESTS */
 
 static void test_delete_ascending_sequence_stays_balanced(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -362,7 +362,7 @@ static void test_delete_ascending_sequence_stays_balanced(void){
 }
 
 static void test_delete_descending_sequence_stays_balanced(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -386,7 +386,7 @@ static void test_delete_descending_sequence_stays_balanced(void){
 }
 
 static void test_delete_large_random_set(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -435,7 +435,7 @@ static void test_delete_large_random_set(void){
 }
 
 static void test_delete_reinsert_after_delete(void){
-    rbtree_t *tree = rb_create(counting_free);
+    rbtree_t *tree = g_create(counting_free);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -459,7 +459,7 @@ static void test_delete_reinsert_after_delete(void){
 }
 
 static void test_delete_prefix_keys(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -528,7 +528,7 @@ static void test_delete_exhaustive_small_trees(void){
          * the same n keys, so the single generated list serves both roles */
         for (int ip = 0; ip < perm_count; ip++) {
             for (int dp = 0; dp < perm_count; dp++) {
-                rbtree_t *tree = rb_create(NULL);
+                rbtree_t *tree = g_create(NULL);
                 CHECK(tree != NULL);
                 if (!tree) continue;
 
@@ -557,7 +557,7 @@ static void test_delete_exhaustive_small_trees(void){
  * keys) against a parallel oracle, validating after every single op --
  * mirrors test_insert_differential_fuzz_against_oracle but adds deletes. */
 static void test_delete_differential_fuzz_against_oracle(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 

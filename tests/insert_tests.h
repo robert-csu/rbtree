@@ -19,6 +19,18 @@
 #include <stdint.h>
 #include <assert.h>
 
+/* Mutation 2: every shared suite runs once per tree flavour. Tests build
+ * trees through g_create; set_tree_mode() picks the flavour for a pass.
+ * g_pooled lets the few allocation-counting tests state each mode's
+ * contract (pooled nodes come from a slab, not their own rb_malloc). */
+static rbtree_t *(*g_create)(rb_value_free_fn) = rb_create;
+static int g_pooled = 0;
+
+static void set_tree_mode(int pooled){
+    g_pooled = pooled;
+    g_create = pooled ? rb_create_pooled : rb_create;
+}
+
 /* Heap-copies s; avoids strdup, which -std=c23 strict mode doesn't declare. */
 static char *dup_str(const char *s){
     size_t len = strlen(s) + 1;
@@ -92,7 +104,7 @@ static void assert_inorder_sorted_unique(const rbtree_t *tree, size_t expected_c
 
 /*  CREATE TESTS */
 static void test_create_basic(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
     assert(rb_size(tree) == 0);
@@ -103,7 +115,7 @@ static void test_create_basic(void){
 }
 
 static void test_create_with_value_free(void){
-    rbtree_t *tree = rb_create(free);
+    rbtree_t *tree = g_create(free);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -113,7 +125,7 @@ static void test_create_with_value_free(void){
 /* INSERT TESTS */
 
 static void test_insert_single_key(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -126,7 +138,7 @@ static void test_insert_single_key(void){
 }
 
 static void test_insert_returns_zero_on_success(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -138,7 +150,7 @@ static void test_insert_returns_zero_on_success(void){
 }
 
 static void test_insert_multiple_unique_keys(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -160,7 +172,7 @@ static void test_insert_multiple_unique_keys(void){
 }
 
 static void test_insert_duplicate_key_overwrites_value(void){
-    rbtree_t *tree = rb_create(counting_free);
+    rbtree_t *tree = g_create(counting_free);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -182,7 +194,7 @@ static void test_insert_duplicate_key_overwrites_value(void){
 }
 
 static void test_insert_ascending_sequence_stays_balanced(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -200,7 +212,7 @@ static void test_insert_ascending_sequence_stays_balanced(void){
 }
 
 static void test_insert_descending_sequence_stays_balanced(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -218,7 +230,7 @@ static void test_insert_descending_sequence_stays_balanced(void){
 }
 
 static void test_insert_zigzag_triggers_lr_rl_cases(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (tree) {
         /* e,c,d: c is e's red left child; d lands as c's right child,
@@ -232,7 +244,7 @@ static void test_insert_zigzag_triggers_lr_rl_cases(void){
         rb_destroy(tree);
     }
 
-    tree = rb_create(NULL);
+    tree = g_create(NULL);
     CHECK(tree != NULL);
     if (tree) {
         /* c,e,d: e is c's red right child; d lands as e's left child,
@@ -248,7 +260,7 @@ static void test_insert_zigzag_triggers_lr_rl_cases(void){
 }
 
 static void test_insert_large_random_set(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -288,7 +300,7 @@ static void test_insert_large_random_set(void){
 }
 
 static void test_insert_repeated_overwrite_chain(void){
-    rbtree_t *tree = rb_create(counting_free);
+    rbtree_t *tree = g_create(counting_free);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -309,7 +321,7 @@ static void test_insert_repeated_overwrite_chain(void){
 }
 
 static void test_insert_boundary_keys(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -334,7 +346,7 @@ static void test_insert_boundary_keys(void){
 }
 
 static void test_insert_null_value_permitted(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -354,7 +366,7 @@ static void test_insert_null_value_permitted(void){
  * (balance) and at the end we check every key against the oracle plus
  * in-order sortedness (ordering) -- so both invariant classes are covered. */
 static void test_insert_differential_fuzz_against_oracle(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -400,7 +412,7 @@ static void test_insert_differential_fuzz_against_oracle(void){
  * scheduling order (lower priority number first, then pid). Simulates
  * several priority bands filling up with out-of-order process arrival. */
 static void test_insert_scheduler_priority_burst(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -439,7 +451,7 @@ static void test_insert_scheduler_priority_burst(void){
 }
 
 static void test_insert_straight_line_ll_rr_cases(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (tree) {
         /* c,b,a: b is c's red left child; a lands as b's left child too --
@@ -453,7 +465,7 @@ static void test_insert_straight_line_ll_rr_cases(void){
         rb_destroy(tree);
     }
 
-    tree = rb_create(NULL);
+    tree = g_create(NULL);
     CHECK(tree != NULL);
     if (tree) {
         /* a,b,c: b is a's red right child; c lands as b's right child too --
@@ -474,7 +486,7 @@ static void test_insert_straight_line_ll_rr_cases(void){
  * the root, which insert_fixup's final "root must be black" line has to
  * correct back down. */
 static void test_insert_red_uncle_recolor_reaches_root(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -489,7 +501,7 @@ static void test_insert_red_uncle_recolor_reaches_root(void){
 }
 
 static void test_insert_prefix_keys(void){
-    rbtree_t *tree = rb_create(NULL);
+    rbtree_t *tree = g_create(NULL);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -514,7 +526,7 @@ static void test_insert_prefix_keys(void){
 /* rb_insert's key-copy malloc is the first allocation on the new-key path;
  * failing it must leave the tree completely untouched. */
 static void test_insert_oom_on_key_copy_leaves_tree_unchanged(void){
-    rbtree_t *tree = rb_create(counting_free);
+    rbtree_t *tree = g_create(counting_free);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -544,7 +556,7 @@ static void test_insert_oom_on_key_copy_leaves_tree_unchanged(void){
 /* The node struct is the second allocation; failing it must free the
  * already-allocated key copy (no leak) and still leave the tree untouched. */
 static void test_insert_oom_on_node_alloc_leaves_tree_unchanged(void){
-    rbtree_t *tree = rb_create(counting_free);
+    rbtree_t *tree = g_create(counting_free);
     CHECK(tree != NULL);
     if (!tree) return;
 
@@ -555,6 +567,18 @@ static void test_insert_oom_on_node_alloc_leaves_tree_unchanged(void){
     g_malloc_fail_after = 1; /* let the key-copy malloc succeed, fail the node malloc */
     int rc = rb_insert(tree, "oom-key", value);
     g_malloc_fail_after = -1;
+
+    if (g_pooled) {
+        /* the node comes from a free slot in slab 1, so there is no second
+         * malloc to fail: the insert must succeed. A failing node alloc in
+         * pooled mode (slab growth) is test_pool_fault_insert_slab_boundary. */
+        CHECK(rc == 0);
+        CHECK(rb_size(tree) == 1);
+        CHECK(rb_find(tree, "oom-key") == value);
+        CHECK(rb_validate(tree) == 0);
+        rb_destroy(tree); /* tree owns value now */
+        return;
+    }
 
     CHECK(rc == -1);
     CHECK(rb_size(tree) == 0);

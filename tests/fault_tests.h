@@ -64,7 +64,7 @@ static void assert_matches_snapshot(const rbtree_t *tree, const struct tree_snap
 /* Builds a counting_free tree of n keys "k00".."k(n-1)", each with its own
  * heap value. Runs with the injector disarmed. */
 static rbtree_t *build_fault_tree(int n){
-    rbtree_t *tree = rb_create(counting_free);
+    rbtree_t *tree = g_create(counting_free);
     if (!tree) return NULL;
 
     char key[SNAP_KEYLEN];
@@ -79,8 +79,9 @@ static rbtree_t *build_fault_tree(int n){
 
 /*  FAULT TESTS */
 
-/* rb_insert of a new key must route both of its allocations (node + key
- * copy) through rb_malloc, or the injector can't reach them. */
+/* rb_insert of a new key must route its allocations through rb_malloc, or
+ * the injector can't reach them. Malloc mode: key copy + node = 2. Pooled
+ * mode: key copy only = 1, since the node comes from a free slab slot. */
 static void test_fault_counter_sees_tree_allocations(void){
     rbtree_t *tree = build_fault_tree(5);
     CHECK(tree != NULL);
@@ -88,7 +89,7 @@ static void test_fault_counter_sees_tree_allocations(void){
 
     long before = fault_alloc_total();
     CHECK(rb_insert(tree, "new", NULL) == 0);
-    CHECK(fault_alloc_total() - before == 2);
+    CHECK(fault_alloc_total() - before == (g_pooled ? 1 : 2));
 
     rb_destroy(tree);
 }
@@ -123,7 +124,10 @@ static void test_fault_sweep_insert_new_key(void){
         CHECK(g_free_count == 0); /* tree did not free the caller's value */
     }
 
-    CHECK(n == 3); /* failed at 1 and 2, succeeded at 3 */
+    /* malloc mode: failed at 1 (key) and 2 (node), succeeded at 3.
+     * pooled mode: failed at 1 (key), succeeded at 2 -- 20 keys + nil +
+     * tree struct fit in slab 1, so the node needs no rb_malloc. */
+    CHECK(n == (g_pooled ? 2 : 3));
     CHECK(rb_size(tree) == snap.size + 1);
     CHECK(rb_find(tree, "zz-new") == value);
     CHECK(rb_validate(tree) == 0);
@@ -176,15 +180,16 @@ static void test_fault_sweep_delete_needs_no_alloc(void){
     rb_destroy(tree);
 }
 
-/* rb_create makes two allocations (nil sentinel + tree struct). Every
- * failure must return NULL without leaking the other one. */
+/* Both create paths make two allocations -- malloc mode: nil sentinel +
+ * tree struct; pooled mode: pool struct + first slab (nil and the tree
+ * struct live in it). Every failure must return NULL without leaking. */
 static void test_fault_create_sweep(void){
     rbtree_t *tree = NULL;
     int n;
     /* invariant: every n before this one returned NULL */
     for (n = 1; n < 100; n++) {
         fault_alloc_arm(n);
-        tree = rb_create(NULL);
+        tree = g_create(NULL);
         fault_alloc_disarm();
 
         if (tree) break;

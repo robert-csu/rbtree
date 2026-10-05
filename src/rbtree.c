@@ -2,7 +2,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdalign.h>
 #include <fault_alloc.h>
+#include <pool.h>
 
 
 enum rb_color {RED, BLACK}; // 2 bits - {0,1}
@@ -13,13 +15,32 @@ struct node{ // 48 Bytes
     enum rb_color color; // 4 Bytes - Enum
     struct node *left, *right, *parent; // 24 Bytes - 8,8,8
 };
+_Static_assert(alignof(struct node) <= 8); // pool slots are 8-aligned
 
 struct rbtree{ // 40 Bytes
     struct node *root; // 8 Bytes - Node Pointer
     struct node *nil; // 8 Bytes - Node Pointer
     size_t size; // 8 Bytes - Size Type
+    rb_pool_t *pool; // 8 Bytes - Pool Pointer
     rb_value_free_fn value_free; // 8 Bytes - Function Pointer
 };
+_Static_assert(sizeof(struct rbtree) <= sizeof(struct node)); // tree fits in a pool slot
+
+static void node_free(rbtree_t *t, struct node *n){
+    if (t->pool) {
+        pool_free(t->pool, n);
+    } else {
+        rb_free(n);
+    }
+}
+
+static void *node_alloc(rbtree_t *t){
+    if (t->pool) {
+        return pool_alloc(t->pool);
+    } else {
+        return rb_malloc(sizeof(struct node));
+    }
+}
 
 /*  Create a new red-black tree
     Makes *nil node first then initializes the tree */
@@ -40,6 +61,37 @@ rbtree_t *rb_create(rb_value_free_fn value_free){
 
     tree->root = nil;
     tree->nil = nil;
+    tree->pool = NULL; // malloc mode
+    tree->size = 0;
+    tree->value_free = value_free;
+
+    return tree;
+}
+
+rbtree_t *rb_create_pooled(rb_value_free_fn value_free){
+    rb_pool_t *pool = pool_create(sizeof(struct node));
+    if (!pool) return NULL;
+
+    struct node *nil = pool_alloc(pool);
+    if (!nil) {
+        pool_destroy(pool);
+        return NULL;
+    }
+
+    nil->key = NULL;
+    nil->value = NULL;
+    nil->color = BLACK;
+    nil->left = nil->right = nil->parent = nil;
+
+    rbtree_t *tree = pool_alloc(pool);
+    if (!tree) {
+        pool_destroy(pool);
+        return NULL;
+    }
+
+    tree->root = nil;
+    tree->nil = nil;
+    tree->pool = pool;
     tree->size = 0;
     tree->value_free = value_free;
 
@@ -53,16 +105,21 @@ static void destroy_node(rbtree_t *t, struct node *n){
     destroy_node(t, n->right);
     if (t->value_free) t->value_free(n->value);
     rb_free(n->key);
-    rb_free(n);
+    node_free(t, n);
 }
 
 /*  Destroy a red-black tree
     Frees all nodes, key copies, owned values, and the tree structure */
 void rb_destroy(rbtree_t *t){
     if (!t) return;
-    destroy_node(t, t->root);
-    rb_free(t->nil);
-    rb_free(t);
+    if(t->pool) {
+        destroy_node(t, t->root);
+        pool_destroy(t->pool);
+    } else {
+        destroy_node(t, t->root);
+        node_free(t, t->nil);
+        rb_free(t);
+    }
 }
 
 /*  CLRS left-rotation (LL): pivots x down-left, y (x->right) up into its place.
@@ -159,7 +216,7 @@ int rb_insert(rbtree_t *t, const char *key, void *value){
     char *keycopy = rb_malloc(keylen);
     if (!keycopy) return -1;
 
-    struct node *z = rb_malloc(sizeof *z); // 48 Bytes
+    struct node *z = node_alloc(t); // 48 Bytes
     if (!z) {
         rb_free(keycopy);
         return -1;
@@ -310,7 +367,7 @@ int rb_delete(rbtree_t *t, const char *key){
     if(t->value_free != NULL && z->value != NULL) {
         t->value_free(z->value);
     }
-    rb_free(z);
+    node_free(t,z);
     t->size--;
 
     if(y_original_color == BLACK) {

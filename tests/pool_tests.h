@@ -246,7 +246,7 @@ static void test_pool_fault_create_pooled(void){
         if (tree) break;
     }
 
-    CHECK(n == 4); /* pool struct, first slab (nil), tree struct */
+    CHECK(n == 3); /* pool struct, first slab (nil + tree struct live in it) */
     CHECK(tree != NULL);
     if (!tree) return;
     CHECK(rb_size(tree) == 0);
@@ -274,36 +274,39 @@ static void test_pool_fault_insert_slab_boundary(void){
     CHECK(tree != NULL);
     if (!tree) return;
 
-    for (int i = 0; i < 83; i++) {
+    /* tree struct + nil + 82 keys = 84 of slab 1's 85 slots.
+     * invariant: k00..k(i-1) are in the tree */
+    for (int i = 0; i < 82; i++) {
         snprintf(key, sizeof key, "k%02d", i);
         CHECK(rb_insert(tree, key, dup_str(key)) == 0);
     }
 
-    /* k83 takes the last slot of slab 1: key copy only, no new slab */
-    char *v83 = dup_str("k83");
+    /* k82 takes the last slot of slab 1: key copy only, no new slab */
+    char *v82 = dup_str("k82");
     before = fault_alloc_total();
-    CHECK(rb_insert(tree, "k83", v83) == 0);
+    CHECK(rb_insert(tree, "k82", v82) == 0);
     CHECK(fault_alloc_total() - before == 1);
 
-    /* slab 1 is full: k84 needs key copy (#1) + new slab (#2) */
+    /* slab 1 is full: k83 needs key copy (#1) + new slab (#2) */
     take_snapshot(tree, &snap);
-    char *value = dup_str("k84");
+    char *value = dup_str("k83");
     CHECK(value != NULL);
     g_free_count = 0;
+    /* invariant: every n before this one failed cleanly */
     for (int n = 1; n <= 2; n++) {
         fault_alloc_arm(n);
-        CHECK(rb_insert(tree, "k84", value) == -1);
+        CHECK(rb_insert(tree, "k83", value) == -1);
         fault_alloc_disarm();
         assert_matches_snapshot(tree, &snap);
-        CHECK(rb_find(tree, "k84") == NULL);
+        CHECK(rb_find(tree, "k83") == NULL);
         CHECK(g_free_count == 0);
     }
 
     before = fault_alloc_total();
-    CHECK(rb_insert(tree, "k84", value) == 0);
+    CHECK(rb_insert(tree, "k83", value) == 0);
     CHECK(fault_alloc_total() - before == 2);
-    CHECK(rb_size(tree) == 85);
-    CHECK(rb_find(tree, "k84") == value);
+    CHECK(rb_size(tree) == 84);
+    CHECK(rb_find(tree, "k83") == value);
     CHECK(rb_validate(tree) == 0);
 
     rb_destroy(tree);
