@@ -98,14 +98,24 @@ rbtree_t *rb_create_pooled(rb_value_free_fn value_free){
     return tree;
 }
 
-/*  Post-order free: children before parent, since n is freed last. */
+/* invariant: n's subtree holds every node not yet freed */
 static void destroy_node(rbtree_t *t, struct node *n){
-    if (n == t->nil) return;
-    destroy_node(t, n->left);
-    destroy_node(t, n->right);
-    if (t->value_free) t->value_free(n->value);
-    rb_free(n->key);
-    node_free(t, n);
+    n = t->root;
+    while(n != t->nil){
+        if(n->left != t->nil){
+            struct node *left = n->left;
+            n->left = left->right;
+            left->right = n;
+            n = left;
+        }
+        else{
+            struct node *next = n->right;
+            if(t->value_free) t->value_free(n->value);
+            rb_free(n->key);
+            node_free(t, n);
+            n = next;
+        }
+    }
 }
 
 /*  Destroy a red-black tree
@@ -397,13 +407,29 @@ void *rb_find(const rbtree_t *t, const char *key){
     return NULL;
 }
 
-/*  In-order walk, invoking fn(key, value, ctx) for each node. */
-static void foreach_node(const struct node *n, const struct node *nil,
-                          void (*fn)(const char *key, void *value, void *ctx), void *ctx){
+/* invariant: every key smaller than n's has been visited */
+static void foreach_node(const struct node *n, const struct node *nil, void (*fn)(const char *key, void *value, void *ctx), void *ctx){
     if (n == nil) return;
-    foreach_node(n->left, nil, fn, ctx);
-    fn(n->key, n->value, ctx);
-    foreach_node(n->right, nil, fn, ctx);
+    while(n->left != nil){
+        n = n->left;
+    }
+    while(n != nil){
+        fn(n->key, n->value, ctx);
+        if(n->right != nil){
+            n = n->right;
+            while(n->left != nil){
+                n = n->left;
+            }
+        }
+        else{
+            struct node *parent = n->parent;
+            while(parent != nil && n == parent->right){
+                n = parent;
+                parent = parent->parent;
+            }
+            n = parent;
+        }
+    }
 }
 
 void rb_foreach(const rbtree_t *t,

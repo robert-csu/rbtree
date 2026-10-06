@@ -1,6 +1,7 @@
 #include <rbtree.h>
 #include <stdio.h>
 
+
 static int g_tests_run = 0;
 static int g_tests_passed = 0;
 static int g_current_test_ok = 1;
@@ -24,6 +25,7 @@ static int g_current_test_ok = 1;
 #include "delete_tests.h"
 #include "fault_tests.h"
 #include "pool_tests.h"
+#include "aux_test.h"
 
 int main(void){
     /* invariant: pass 0 runs every shared suite on malloc-backed trees,
@@ -34,6 +36,7 @@ int main(void){
         run_shared_test_suite();
         run_shared_delete_suite();
         run_shared_fault_suite();
+        run_shared_aux_suite();
     }
     set_tree_mode(0);
 

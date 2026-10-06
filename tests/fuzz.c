@@ -25,6 +25,7 @@ static int g_current_test_ok = 1;
 #include "delete_tests.h"
 #include "fault_tests.h"
 #include "pool_tests.h"
+#include "aux_test.h"
 
 static void test_create_destroy(){
     rbtree_t *tree = g_create(NULL);
@@ -55,6 +56,7 @@ int main(int argc, char *argv[]) {
         run_shared_test_suite();
         run_shared_delete_suite();
         run_shared_fault_suite();
+        run_shared_aux_suite();
     }
     set_tree_mode(0);
     run_pool_suite();
