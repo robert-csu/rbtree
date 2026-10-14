@@ -4,11 +4,12 @@ SRC := src/rbtree.c tests/fault_alloc.c src/pool.c
 TSRC := tests/test_rbtree.c
 BIN := build/test_rbtree
 FUZZBIN := build/fuzz
+HDRS := include/rbtree.h src/pool.h tests/fault_alloc.h tests/insert_tests.h tests/delete_tests.h tests/fault_tests.h tests/pool_tests.h tests/aux_test.h
 all: $(BIN) $(FUZZBIN)
-$(BIN): $(SRC) $(TSRC) tests/insert_tests.h tests/delete_tests.h tests/fault_tests.h tests/fault_alloc.h include/rbtree.h src/pool.h tests/pool_tests.h tests/aux_test.h
+$(BIN): $(SRC) $(TSRC) $(HDRS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(SRC) $(TSRC) -o $@ -Wl,--wrap=malloc
-$(FUZZBIN): $(SRC) tests/fuzz.c tests/insert_tests.h tests/delete_tests.h tests/fault_tests.h tests/fault_alloc.h include/rbtree.h src/pool.h tests/pool_tests.h tests/aux_test.h
+$(FUZZBIN): $(SRC) tests/fuzz.c $(HDRS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(SRC) tests/fuzz.c -o $@ -Wl,--wrap=malloc
 test: $(BIN) $(FUZZBIN)
