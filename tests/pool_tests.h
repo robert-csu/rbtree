@@ -274,39 +274,49 @@ static void test_pool_fault_insert_slab_boundary(void){
     CHECK(tree != NULL);
     if (!tree) return;
 
-    /* tree struct + nil + 82 keys = 84 of slab 1's 85 slots.
-     * invariant: k00..k(i-1) are in the tree */
-    for (int i = 0; i < 82; i++) {
-        snprintf(key, sizeof key, "k%02d", i);
-        CHECK(rb_insert(tree, key, dup_str(key)) == 0);
+    /* Find slab 1's boundary by probing instead of hard-coding the slot
+     * count (sizeof(struct node) is private to rbtree.c and changes).
+     * Each insert runs with allocation #2 armed: a key that fits in slab 1
+     * makes only the entry allocation (#1), so the fault never fires; the
+     * first key that needs a new slab hits it (#2) and returns -1.
+     * invariant: k000..k(i-1) are in the tree, each cost exactly 1 alloc */
+    char *value = NULL;
+    int i;
+    for (i = 0; i < SNAP_MAX; i++) {
+        snprintf(key, sizeof key, "k%03d", i);
+        value = dup_str(key);
+        CHECK(value != NULL);
+        before = fault_alloc_total();
+        fault_alloc_arm(2);
+        int rc = rb_insert(tree, key, value);
+        fault_alloc_disarm();
+        if (rc == -1) break; /* slab 1 is full: key needs entry + new slab */
+        CHECK(fault_alloc_total() - before == 1);
+    }
+    CHECK(i > 0 && i < SNAP_MAX); /* boundary found, snapshot holds every key */
+    if (i == 0 || i >= SNAP_MAX) {
+        rb_destroy(tree);
+        return;
     }
 
-    /* k82 takes the last slot of slab 1: key copy only, no new slab */
-    char *v82 = dup_str("k82");
-    before = fault_alloc_total();
-    CHECK(rb_insert(tree, "k82", v82) == 0);
-    CHECK(fault_alloc_total() - before == 1);
-
-    /* slab 1 is full: k83 needs key copy (#1) + new slab (#2) */
+    /* the boundary insert must fail cleanly at either allocation */
     take_snapshot(tree, &snap);
-    char *value = dup_str("k83");
-    CHECK(value != NULL);
     g_free_count = 0;
     /* invariant: every n before this one failed cleanly */
     for (int n = 1; n <= 2; n++) {
         fault_alloc_arm(n);
-        CHECK(rb_insert(tree, "k83", value) == -1);
+        CHECK(rb_insert(tree, key, value) == -1);
         fault_alloc_disarm();
         assert_matches_snapshot(tree, &snap);
-        CHECK(rb_find(tree, "k83") == NULL);
+        CHECK(rb_find(tree, key) == NULL);
         CHECK(g_free_count == 0);
     }
 
     before = fault_alloc_total();
-    CHECK(rb_insert(tree, "k83", value) == 0);
+    CHECK(rb_insert(tree, key, value) == 0);
     CHECK(fault_alloc_total() - before == 2);
-    CHECK(rb_size(tree) == 84);
-    CHECK(rb_find(tree, "k83") == value);
+    CHECK(rb_size(tree) == (size_t)i + 1);
+    CHECK(rb_find(tree, key) == value);
     CHECK(rb_validate(tree) == 0);
 
     rb_destroy(tree);

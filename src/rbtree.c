@@ -9,9 +9,14 @@
 
 enum rb_color {RED, BLACK}; // 2 bits - {0,1}
 
-struct node{ // 48 Bytes
-    char *key; // 8 Bytes - Char Pointer
-    void *value; // 8 Bytes - Generic Pointer
+struct entry{
+    size_t rc; // 8 Bytes
+    void *value; // 8 Bytes
+    char key[]; // Variable length array, initialized 0
+};
+
+struct node{ // 40 Bytes
+    struct entry *e; // 8 Bytes
     enum rb_color color; // 4 Bytes - Enum
     struct node *left, *right, *parent; // 24 Bytes - 8,8,8
 };
@@ -48,8 +53,7 @@ rbtree_t *rb_create(rb_value_free_fn value_free){
     struct node *nil = rb_malloc(sizeof *nil); // 48 Bytes
     if (!nil) return NULL;
 
-    nil->key = NULL;
-    nil->value = NULL;
+    nil->e = NULL;
     nil->color = BLACK;
     nil->left = nil->right = nil->parent = nil;
 
@@ -78,8 +82,7 @@ rbtree_t *rb_create_pooled(rb_value_free_fn value_free){
         return NULL;
     }
 
-    nil->key = NULL;
-    nil->value = NULL;
+    nil->e = NULL;
     nil->color = BLACK;
     nil->left = nil->right = nil->parent = nil;
 
@@ -110,8 +113,8 @@ static void destroy_node(rbtree_t *t, struct node *n){
         }
         else{
             struct node *next = n->right;
-            if(t->value_free) t->value_free(n->value);
-            rb_free(n->key);
+            if(t->value_free) t->value_free(n->e->value);
+            rb_free(n->e);
             node_free(t, n);
             n = next;
         }
@@ -212,10 +215,10 @@ int rb_insert(rbtree_t *t, const char *key, void *value){
 
     /* invariant: parent trails cur one level up until cur falls off a leaf */
     while (cur != t->nil) {
-        cmp = strcmp(key, cur->key);
+        cmp = strcmp(key, cur->e->key);
         if (cmp == 0) { // Same Key
-            if (t->value_free) t->value_free(cur->value); // Free Existing Value
-            cur->value = value; // Set new value to key
+            if (t->value_free) t->value_free(cur->e->value); // Free Existing Value
+            cur->e->value = value; // Set new value to key
             return 0;
         }
         parent = cur;
@@ -223,18 +226,20 @@ int rb_insert(rbtree_t *t, const char *key, void *value){
     }
 
     size_t keylen = strlen(key) + 1; // +1 because of null terminator ('\0')
-    char *keycopy = rb_malloc(keylen);
-    if (!keycopy) return -1;
-
-    struct node *z = node_alloc(t); // 48 Bytes
-    if (!z) {
-        rb_free(keycopy);
+    struct entry *e = rb_malloc(sizeof(struct entry) + keylen);
+    if (!e) {
         return -1;
     }
-    memcpy(keycopy, key, keylen);
+    struct node *z = node_alloc(t); // 40 Bytes
+    if (!z) {
+        rb_free(e);
+        return -1;
+    }
+    memcpy(e->key, key, keylen);
 
-    z->key = keycopy;
-    z->value = value;
+    e->value = value;
+    e->rc = 1;
+    z->e = e;
     z->color = RED;
     z->left = z->right = t->nil;
     z->parent = parent;
@@ -332,7 +337,7 @@ int rb_delete(rbtree_t *t, const char *key){
     int y_original_color;
 
     while(z != t->nil){
-        int cmp = strcmp(key, z->key);
+        int cmp = strcmp(key, z->e->key);
         if (cmp == 0) {
             break;
         }
@@ -373,10 +378,10 @@ int rb_delete(rbtree_t *t, const char *key){
         y->color = z->color;
     }
 
-    rb_free(z->key);
-    if(t->value_free != NULL && z->value != NULL) {
-        t->value_free(z->value);
+    if(t->value_free != NULL && z->e->value != NULL) {
+        t->value_free(z->e->value);
     }
+    rb_free(z->e);
     node_free(t,z);
     t->size--;
 
@@ -394,13 +399,13 @@ void *rb_find(const rbtree_t *t, const char *key){
     struct node *current = t->root;
 
     while (current != t->nil) {
-        int cmp = strcmp(key, current->key);
+        int cmp = strcmp(key, current->e->key);
         if (cmp < 0) {
             current = current->left;
         } else if (cmp > 0) {
             current = current->right;
         } else {
-            return current->value;
+            return current->e->value;
         }
     }
 
@@ -414,7 +419,7 @@ static void foreach_node(const struct node *n, const struct node *nil, void (*fn
         n = n->left;
     }
     while(n != nil){
-        fn(n->key, n->value, ctx);
+        fn(n->e->key, n->e->value, ctx);
         if(n->right != nil){
             n = n->right;
             while(n->left != nil){
